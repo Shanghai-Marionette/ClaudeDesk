@@ -1,0 +1,17 @@
+{
+  "name": "claude-desk-shell",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "electron . --desk-test",
+    "start": "electron ."
+  },
+  "keywords": [],
+  "author": "",
+  "license": "SEE LICENSE IN ../README.md",
+  "type": "commonjs",
+  "dependencies": {
+    "electron": "45.1.0"
+  }
+}

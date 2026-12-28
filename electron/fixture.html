@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" /><meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; style-src 'self' 'unsafe-inline'"
+  /><title>Claude Desk · 布局测试</title>
+  <style>
+    body {
+      margin: 0;
+      background: #faf9f6;
+      color: #473b33;
+      font-family: system-ui;
+    }
+    main {
+      max-width: 720px;
+      margin: 14vh auto;
+    }
+    form {
+      border-radius: 20px;
+      padding: 18px;
+      background: white;
+      border: 1px solid #e0ddd8;
+      box-shadow: 0 5px 20px #48351709;
+    }
+    div {
+      min-height: 72px;
+    }
+    button {
+      background: #c96442;
+      color: white;
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 14px;
+    }
+    h2 {
+      font-weight: 500;
+    }
+  </style>
+  <main>
+    <h2>输入框定位测试</h2>
+    <form>
+      <div contenteditable="true" role="textbox">在这里输入消息…</div>
+      <button type="button">发送</button>
+    </form>
+  </main>
+</html>
