@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+node_modules/
+*.log
+.env*
+.venv/
+dist/
+build/
+qt/
+lib/
+*.exe
+*.zip
+*.spec
+.claude*/
+companion.service
