@@ -3,6 +3,7 @@ const fs = require("node:fs"),
   path = require("node:path"),
   cp = require("node:child_process");
 const test = process.argv.includes("--desk-test");
+if (test) app.disableHardwareAcceleration();
 const assets = path.join(__dirname, "..", "assets");
 const home = path.join(
   app.getPath("appData"),
@@ -97,6 +98,7 @@ app.whenReady().then(async () => {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      offscreen: test,
       backgroundThrottling: !test,
     },
   });
@@ -118,13 +120,16 @@ app.whenReady().then(async () => {
     }
   });
   if (test) {
-    win.showInactive();
     win.webContents.on("console-message", (e) =>
       console.log(e.message, e.lineNumber),
     );
     safe("results", async (result) => {
       console.log(JSON.stringify(result));
-      const png = await win.webContents.capturePage();
+      const png = await win.webContents.capturePage().catch((error) => {
+        console.error(error.message);
+        app.exit(3);
+      });
+      if (!png || png.isEmpty()) return app.exit(3);
       fs.writeFileSync(path.join(home, "proof.png"), png.toPNG());
       app.exit(result.pass ? 0 : 1);
     });

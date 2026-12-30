@@ -24,7 +24,9 @@ for line in sys.stdin:
         rows, days = scan(cache)
         status = read(STATE / "status.json")
         pref = read(STATE / "prefs.json")
-        for r in rows[:50]:
+        # Redact a copy. scan() reuses cached session dictionaries on later refreshes.
+        rows = [row.copy() for row in rows[:50]]
+        for r in rows:
             cap = pref.get("limit") or (
                 status.get("limit") if status.get("sid") == r.get("id") else 0
             )
@@ -35,7 +37,7 @@ for line in sys.stdin:
             json.dumps(
                 dict(
                     q=q,
-                    rows=rows[:50],
+                    rows=rows,
                     days=days,
                     event=(
                         read(STATE / "event.json").get("state")
