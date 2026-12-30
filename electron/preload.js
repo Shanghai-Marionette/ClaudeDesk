@@ -61,10 +61,10 @@ async function boot() {
  button,select{border:1px solid #ebdacf;background:#fffaf6;border-radius:9px;padding:7px 11px}
  button:hover{background:#ffe6d4} button.main{background:#c6532a;color:white;border:0}
  #pet,#strip,#bubble,#card,.star{position:fixed;z-index:2147483600}
- #pet{touch-action:none;user-select:none;cursor:grab;transform-origin:50% 100%;animation:breath 3.2s ease-in-out infinite}
+ #pet{filter:drop-shadow(0 3px 5px #45261a2d);touch-action:none;user-select:none;cursor:grab;transform-origin:50% 100%;animation:breath 3.2s ease-in-out infinite}
  @keyframes breath{50%{transform:scaleY(.978)}}
  #strip{padding:0 8px;height:20px;font-size:12px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;background:#fff9f2ed;border:0}
- #bubble{background:#fffdfa;border:3px solid #d97757;border-radius:50%;width:320px;text-align:center;padding:25px 47px;box-shadow:0 7px 24px #652f1618;cursor:pointer}
+ #bubble{background:#fffdfa;border:3px solid #d97757;border-radius:50%;width:320px;text-align:center;padding:25px 47px;filter:drop-shadow(0 3px 5px #45261a29);cursor:pointer}
  #bubble:after,#bubble:before{content:'';position:absolute;background:white;right:23%;bottom:-15px;width:15px;height:9px;border:2px solid #d97757;border-radius:50%}
  #bubble:before{right:18%;bottom:-25px;width:8px;height:6px}
  #card{width:min(412px,94vw);max-height:86vh;overflow:auto;border:1px solid #efd3bf;background:#fffaf6;border-radius:18px;box-shadow:0 14px 55px #49210b38;padding:18px}
