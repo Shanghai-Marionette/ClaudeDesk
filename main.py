@@ -1,3 +1,11 @@
+import sys
+
+if __name__ == "__main__" and sys.platform == "darwin" and "--mac-status" in sys.argv:
+    from status import run_status
+    sys.argv.remove("--mac-status")
+    run_status()
+    sys.exit(0)
+
 from ui import *
 from concurrent.futures import ThreadPoolExecutor
 
@@ -12,10 +20,10 @@ class Sparks(QWidget):
             | Qt.WindowTransparentForInput
             | Qt.WindowDoesNotAcceptFocus,
         )
-        if not WIN:
+        if not (WIN or MAC):
             self.setWindowFlag(Qt.BypassWindowManagerHint, True)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
-        self.setAttribute(Qt.WA_TranslucentBackground, WIN)
+        self.setAttribute(Qt.WA_TranslucentBackground, WIN or MAC)
         self.resize(260, 240)
         self.bits = []
 
@@ -41,7 +49,7 @@ class Sparks(QWidget):
 
     def paintEvent(self, event):
         p = QPainter(self)
-        if not WIN:
+        if not (WIN or MAC):
             p.fillRect(self.rect(), QColor("#fff9f4"))
         p.setRenderHint(QPainter.Antialiasing)
         now = time.monotonic()
@@ -63,13 +71,13 @@ class Sparks(QWidget):
             p.setPen(QPen(QColor("#fff5db"), 2))
             p.drawPath(path)
             p.fillPath(path, QColor(col))
-            if not WIN:
+            if not (WIN or MAC):
                 area |= QRegion(p.transform().map(path).toFillPolygon().toPolygon())
             p.restore()
         p.end()
         if not self.bits:
             self.hide()
-        elif not WIN:
+        elif not (WIN or MAC):
             self.setMask(area)
 
 
@@ -78,7 +86,7 @@ class Pop(QWidget):
         super().__init__(
             None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
         )
-        if not WIN:
+        if not (WIN or MAC):
             self.setWindowFlag(Qt.BypassWindowManagerHint, True)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.action = action
@@ -92,7 +100,7 @@ class Pop(QWidget):
 
 
 def supports_shadow():
-    if WIN:
+    if WIN or MAC:
         return True
     # An uncomposited X11 session paints translucent Qt windows black.
     if not os.environ.get("DISPLAY"):
@@ -187,12 +195,14 @@ class Pet(QWidget):
         super().__init__(
             None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
         )
-        if not WIN:
+        if not (WIN or MAC):
             self.setWindowFlag(Qt.BypassWindowManagerHint, True)
         self.setWindowTitle("Claude 娘")
         self.setAttribute(Qt.WA_TranslucentBackground, bool(HALO))
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.cfg = DEFAULT | read(STATE / "prefs.json")
+        if MAC:
+            self.cfg["source"] = 0
         if self.cfg.get("dialogueVersion", 0) < 1:
             self.cfg["lines"] = list(
                 dict.fromkeys((self.cfg.get("lines") or LINES) + DIALOGUE["regular"])
@@ -249,6 +259,9 @@ class Pet(QWidget):
         self.panel = Panel(self)
         self.quick = Quick(self)
         self.sparks = Sparks()
+        if MAC:
+            for tool in (self, self.pop, self.strip, self.sparks, self.panel, self.quick):
+                tool.setAttribute(Qt.WA_MacAlwaysShowToolWindow, True)
         self.audio = VoiceWorker(self.sounds)
         self.fetched.connect(self.newQuota)
         self.scanned.connect(self.newScan)
@@ -559,10 +572,10 @@ class Pet(QWidget):
         self.area = sc.availableGeometry()
         if h:
             x, y, w, ht = h[0]
-            ratio = sc.devicePixelRatio()
+            ratio = 1 if MAC else sc.devicePixelRatio()
             for screen in QApplication.screens():
                 g = screen.geometry()
-                r = screen.devicePixelRatio()
+                r = 1 if MAC else screen.devicePixelRatio()
                 if (
                     g.x() <= x + w / 2 < g.x() + g.width() * r
                     and g.y() <= y + ht / 2 < g.y() + g.height() * r
@@ -599,7 +612,7 @@ class Pet(QWidget):
         if not self.isVisible():
             self.anim.setInterval(16)
             self.show()
-        if not WIN and not self.panel.isVisible():
+        if not (WIN or MAC) and not self.panel.isVisible():
             self.raise_()
         self.strip.setVisible(bool(self.rows and self.cfg["strip"]))
         self.place()
@@ -611,6 +624,8 @@ class Pet(QWidget):
                 self.anchorWorker.kill()
 
     def queryAnchor(self):
+        if MAC:  # Use the independent bottom-center strip without Accessibility access.
+            return
         if (
             not self.isVisible()
             or not self.cfg["strip"]
@@ -1043,6 +1058,9 @@ class Pet(QWidget):
 
 
 if __name__ == "__main__":
+    if sys.platform == "darwin" and "--mac-check" in sys.argv:
+        from macos import smoke_test
+        sys.exit(smoke_test(Pet))
     app = QApplication(sys.argv)
     if WIN and ("--enable-follow" in sys.argv or "--disable-follow" in sys.argv):
         from follow_windows import setup
@@ -1060,7 +1078,7 @@ if __name__ == "__main__":
         sys.exit(0)
     app.setStyle("Fusion")
     app.setQuitOnLastWindowClosed(False)
-    app.setFont(QFont("Microsoft YaHei UI" if WIN else "Noto Sans CJK SC", 10))
+    app.setFont(QFont("Microsoft YaHei UI" if WIN else "PingFang SC" if MAC else "Noto Sans CJK SC", 13 if MAC else 10))
     if (
         WIN
         and not TEST
@@ -1082,6 +1100,9 @@ if __name__ == "__main__":
             (STATE / "show-panel").touch()
         sys.exit(0)
     pet = Pet()
+    if MAC and not TEST:
+        from macos import install_menu
+        install_menu(app, pet)
     if WIN and "--follow" in sys.argv:
         from follow_windows import event
 

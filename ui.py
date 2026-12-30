@@ -61,7 +61,7 @@ DEFAULT = dict(
     limit=0,
     lines=LINES,
     images={},
-    desktop=not WIN and not os.getenv("DESK_PROFILE"),
+    desktop=not (WIN or MAC) and not os.getenv("DESK_PROFILE"),
 )
 STYLE = """
 QWidget{color:#382c28;background:#fcf9f5;font-size:14px}
@@ -221,7 +221,7 @@ class Quick(QWidget):
         self.p = p
         self.setStyleSheet(STYLE)
         self.setWindowTitle("Claude 娘 · 快览")
-        if not WIN:
+        if not (WIN or MAC):
             self.setWindowFlag(Qt.BypassWindowManagerHint, True)
         self.setFixedWidth(402)
         box = QVBoxLayout(self)
@@ -521,6 +521,7 @@ class Panel(QWidget):
                 "Claude Code · 状态栏",
             ]
             if WIN
+            else ["Claude Code · 状态栏"] if MAC
             else (["Claude 桌面端 · 当前实例"] if os.getenv("DESK_PROFILE") else [])
             + [f"Cage CLI · 账号 {f.parent.name[-5:]}" for f in accounts()]
             or ["Cage · 暂无账号"]
@@ -714,6 +715,8 @@ class Panel(QWidget):
             ),
             button("关闭设置", self.hide),
         )
+        if MAC:
+            f.addRow(button("退出 ClaudeDesk", QApplication.instance().quit))
         if WIN and (ROOT / "runtime/electron.exe").exists():
             f.addRow(button("打开内嵌版 · 需单独登录 Claude 网页", p.openEmbedded))
         self.updateData()
@@ -792,6 +795,7 @@ class Panel(QWidget):
             self.about.setText(
                 "额度来自所选账号。会话统计汇总本机 Claude Code 记录，包含缓存。"
                 if WIN
+                else "订阅额度来自本机 Claude Code 状态栏。菜单栏可接入或断开采样。" if MAC
                 else "当前实例优先显示同一账号较新的记录。主动刷新需要 Windows 端挂件运行。"
             )
 
@@ -1022,6 +1026,12 @@ class Sample:
                 if Sample._voice is None:
                     Sample._voice = WaveVoice(self.fmt)
                 Sample._voice.play(self.buf)
+            elif MAC:
+                self.stop()
+                Sample._child = subprocess.Popen(
+                    ["/usr/bin/afplay", "-v", str(self.volume), str(self.path)],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                )
             else:
                 self.stop()
                 Sample._child = subprocess.Popen(

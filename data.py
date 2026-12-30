@@ -4,6 +4,7 @@ import os, sys, json, time, datetime as dt, subprocess, collections, shutil
 from pathlib import Path
 
 WIN = sys.platform == "win32"
+MAC = sys.platform == "darwin"
 HOME = Path.home()
 ROOT = Path(__file__).resolve().parent
 STATE = Path(os.getenv("CLAUDE_DESK_STATE", HOME / ".claude-desk"))
@@ -175,7 +176,7 @@ def broker():
 
 
 def quota(source=0, refresh=False):
-    if WIN and source == 2:
+    if MAC or (WIN and source == 2):
         s = read(STATE / "status.json")
         _, ts, rows, _ = cage_snapshot(
             dict(s.get("quota", {}), observed_at=s.get("ts", 0))
@@ -184,7 +185,7 @@ def quota(source=0, refresh=False):
             "Claude Code · 状态栏",
             ts,
             rows,
-            "" if rows else "等待 Claude Code 返回订阅额度",
+            "" if rows else ("请在菜单栏接入 Claude Code 并等待订阅额度采样" if MAC else "等待 Claude Code 返回订阅额度"),
         )
     if not WIN and os.getenv("DESK_PROFILE"):
         if source == 0:
@@ -432,7 +433,9 @@ def parse(p):
 
 
 def scan(cache):
-    roots = [HOME / ".claude/projects"] + list(WORK.glob("*/config/projects"))
+    roots = [HOME / ".claude/projects"]
+    if not MAC:
+        roots += list(WORK.glob("*/config/projects"))
     if os.getenv("CLAUDE_CONFIG_DIR"):
         roots.append(Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects")
     paths = set()
@@ -461,7 +464,7 @@ def scan(cache):
 
 
 if __name__ == "__main__":
-    if not WIN and not os.getenv("DESK_PROFILE") and "--cage" not in sys.argv:
+    if not (WIN or MAC) and not os.getenv("DESK_PROFILE") and "--cage" not in sys.argv:
         link = read(STATE / "link.json")
         if link.get("profile"):
             os.environ["DESK_PROFILE"] = link["profile"]

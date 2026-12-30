@@ -6,7 +6,7 @@ from pathlib import Path
 
 def capture(data):
     home = Path(os.getenv("CLAUDE_DESK_STATE", Path.home() / ".claude-desk"))
-    home.mkdir(exist_ok=True)
+    home.mkdir(mode=0o700, parents=True, exist_ok=True)
     c = data.get("context_window") or {}
     q = {}
     for k in ("five_hour", "seven_day"):
@@ -25,7 +25,7 @@ def capture(data):
     tmp.replace(home / "status.json")
 
 
-if __name__ == "__main__":
+def run_status():
     buf = sys.stdin.buffer.read()
     try:
         capture(json.loads(buf))
@@ -41,3 +41,7 @@ if __name__ == "__main__":
                 print(f"Claude · 上下文 {pct}%")
         except Exception:
             pass
+
+
+if __name__ == "__main__":
+    run_status()

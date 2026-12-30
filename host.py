@@ -60,6 +60,9 @@ if sys.platform == "win32":
         u.GetWindowThreadProcessId(front, C.byref(pid))
         return r, active or pid.value == os.getpid() or proc(pid.value) == "claude.exe"
 
+elif sys.platform == "darwin":
+    from macos import host
+
 else:
 
     def host():
