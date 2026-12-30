@@ -48,7 +48,7 @@ function load(refresh) {
     const helper=path.join(__dirname,"desk-data.exe")
     const packed=process.platform==="win32" && fs.existsSync(helper)
     const proc = cp.spawn(
-      packed?helper:(process.platform === "win32" ? "python" : "python3"),
+      packed?helper:(process.platform === "win32" ? "python" : (process.env.CLAUDEDESK_PYTHON || "python3")),
       packed?[]:["-u", path.join(__dirname, "bridge.py")],
       { windowsHide: true, stdio: ["pipe", "pipe", "ignore"] },
     );
@@ -104,6 +104,7 @@ app.whenReady().then(async () => {
   safe("init", () => ({
     cfg,
     test,
+    mac: process.platform === "darwin",
     dialogue: JSON.parse(fs.readFileSync(path.join(assets,"dialogue.json"),"utf8")),
     assets: ["claude.png", "press.wav", "release.wav"].map((n) =>
       fs.readFileSync(path.join(assets, n)),

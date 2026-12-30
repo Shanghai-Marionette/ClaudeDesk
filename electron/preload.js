@@ -5,7 +5,8 @@ if (
 )
   window.addEventListener("DOMContentLoaded", boot, { once: true });
 async function boot() {
-  const { cfg, test, assets, dialogue } = await ipc.invoke("init");
+  const { cfg, test, assets, dialogue, mac } = await ipc.invoke("init");
+  if (mac) cfg.source = 0;
   function deck(lines,classic=false){
     let stack=[],last;
     return ()=>{
@@ -454,7 +455,7 @@ async function boot() {
       }
       options(
         s,
-        ["桌面账号", "Cage CLI", "Claude Code 状态栏"],
+        mac ? ["Claude Code 状态栏"] : ["桌面账号", "Cage CLI", "Claude Code 状态栏"],
         cfg.source,
         async (i) => {
           if (busy) return;

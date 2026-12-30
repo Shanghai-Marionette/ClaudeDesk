@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from data import *
 
-if not WIN and not os.getenv("DESK_PROFILE"):
+if not (WIN or MAC) and not os.getenv("DESK_PROFILE"):
     link = read(STATE / "link.json")
     if link.get("profile"):
         os.environ["DESK_PROFILE"] = link["profile"]
@@ -13,7 +13,7 @@ for line in sys.stdin:
     try:
         query = json.loads(line)
         src = int(query.get("source", 0))
-        if src == 2 and not WIN:
+        if src == 2 and not (WIN or MAC):
             s = read(STATE / "status.json")
             _, ts, w, n = cage_snapshot(
                 dict(s.get("quota", {}), observed_at=s.get("ts", 0))
