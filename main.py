@@ -91,29 +91,90 @@ class Pop(QWidget):
         self.action()
 
 
+def supports_shadow():
+    if WIN:
+        return True
+    # An uncomposited X11 session paints translucent Qt windows black.
+    if not os.environ.get("DISPLAY"):
+        return False
+    try:
+        import ctypes as ct
+        x = ct.CDLL("libX11.so.6")
+        x.XOpenDisplay.restype = ct.c_void_p
+        d = ct.c_void_p(x.XOpenDisplay(None))
+        if not d:
+            return False
+        try:
+            atom = x.XInternAtom(d, ("_NET_WM_CM_S%d" % x.XDefaultScreen(d)).encode(), 1)
+            return bool(atom and x.XGetSelectionOwner(d, atom))
+        finally:
+            x.XCloseDisplay(d)
+    except (OSError, AttributeError):
+        return False
+
+
+HALO = 16 if supports_shadow() else 0
+
+
+def soft_shadow(source):
+    """Cache a blurred alpha silhouette, independent of animation timing."""
+    shade = QPixmap(source.size())
+    shade.fill(Qt.transparent)
+    q = QPainter(shade)
+    q.drawPixmap(0, 0, source)
+    q.setCompositionMode(QPainter.CompositionMode_SourceIn)
+    q.fillRect(shade.rect(), QColor(69, 38, 26, 45))
+    q.end()
+    scene = QGraphicsScene()
+    item = scene.addPixmap(shade)
+    blur = QGraphicsBlurEffect()
+    blur.setBlurRadius(10)
+    item.setGraphicsEffect(blur)
+    out = QPixmap(shade.width()+2*HALO, shade.height()+2*HALO)
+    out.fill(Qt.transparent)
+    q = QPainter(out)
+    scene.render(q, QRectF(out.rect()), QRectF(-HALO, -HALO-3, out.width(), out.height()))
+    q.end()
+    return out
+
+
 class Thought(Pop):
     def __init__(self, action):
         super().__init__(action)
-        self.setAttribute(Qt.WA_TranslucentBackground, WIN)
+        self.setAttribute(Qt.WA_TranslucentBackground, bool(HALO))
 
     def paintEvent(self, e):
         p = QPainter(self)
-        if not WIN:
+        if not HALO:
             p.fillRect(self.rect(), QColor("#fff9f4"))
         p.setRenderHint(QPainter.Antialiasing)
-        w, h = self.width(), self.height()
+        p.translate(HALO, HALO)
+        w, h = self.width()-2*HALO, self.height()-2*HALO
         p.setBrush(QColor("#fffdf9"))
         p.setPen(QPen(QColor("#d97757"), 3))
         region = QRegion()
-        for rect in [
+        ovals = [
             QRect(2, 2, w - 4, int(h * 0.79)),
             QRect(int(w * 0.66), int(h * 0.81), 21, 13),
             QRect(int(w * 0.75), int(h * 0.91), 11, 9),
-        ]:
+        ]
+        if HALO:
+            if getattr(self, "shadowSize", None) != (w,h):
+                mask = QPixmap(w,h)
+                mask.fill(Qt.transparent)
+                q = QPainter(mask)
+                q.setBrush(Qt.black)
+                for oval in ovals:
+                    q.drawEllipse(oval)
+                q.end()
+                self.shadow = soft_shadow(mask)
+                self.shadowSize = (w,h)
+            p.drawPixmap(-HALO,-HALO,self.shadow)
+        for rect in ovals:
             p.drawEllipse(rect)
             region |= QRegion(rect.adjusted(-2, -2, 2, 2), QRegion.Ellipse)
         p.end()
-        if not WIN:
+        if not HALO:
             self.setMask(region)
 
 
@@ -129,7 +190,7 @@ class Pet(QWidget):
         if not WIN:
             self.setWindowFlag(Qt.BypassWindowManagerHint, True)
         self.setWindowTitle("Claude 娘")
-        self.setAttribute(Qt.WA_TranslucentBackground, WIN)
+        self.setAttribute(Qt.WA_TranslucentBackground, bool(HALO))
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.cfg = DEFAULT | read(STATE / "prefs.json")
         if self.cfg.get("dialogueVersion", 0) < 1:
@@ -231,6 +292,7 @@ class Pet(QWidget):
         a = QPixmap(str(ROOT / "assets/claude.png"))
         assert not a.isNull()
         self.frames = []
+        self.shadows = {}
         for i in range(6):
             b = (
                 QPixmap(self.cfg["images"].get(str(i), ""))
@@ -242,7 +304,8 @@ class Pet(QWidget):
             )
 
     def apply(self):
-        self.setFixedSize(self.cfg["size"], self.cfg["size"])
+        side = self.cfg["size"] + 2*HALO
+        self.setFixedSize(side, side)
         self.setWindowOpacity(self.cfg["opacity"] / 100)
         for s in self.sounds:
             s.setVolume(self.cfg["volume"] / 100)
@@ -517,6 +580,7 @@ class Pet(QWidget):
         a = self.area
         e = self.cfg["edge"]
         f = self.cfg["fraction"]
+        a = a.adjusted(-HALO,-HALO,HALO,HALO)
         w = max(0, a.width() - self.width())
         ht = max(0, a.height() - self.height())
         target = QPoint(
@@ -609,7 +673,7 @@ class Pet(QWidget):
             if not b.isVisible():
                 continue
             x = self.x() + (self.width() - b.width()) // 2
-            y = self.y() - b.height() - 4
+            y = self.y() - b.height() - 4 + 2*HALO
             if b is self.strip:
                 center = (
                     self.composer
@@ -619,7 +683,7 @@ class Pet(QWidget):
                 x = center.x() - b.width() // 2
                 y = center.y()
             elif y < a.y():
-                y = self.y() + self.height() + 4
+                y = self.y() + self.height() + 4 - 2*HALO
             b.move(
                 max(a.left(), min(a.right() - b.width() + 1, x)),
                 max(a.top(), min(a.bottom() - b.height() + 1, y)),
@@ -667,10 +731,11 @@ class Pet(QWidget):
 
     def paintEvent(self, e):
         p = QPainter(self)
-        if not WIN:
+        if not HALO:
             p.fillRect(self.rect(), QColor("#fff9f4"))
         p.setRenderHint(QPainter.SmoothPixmapTransform)
-        w = self.width()
+        p.translate(HALO, HALO)
+        w = self.width() - 2*HALO
         t = time.time()
         phase = (1 + math.sin(t * (6 if self.frame in (1, 2) else 2.25))) * 0.012
         elapsed = t - getattr(self, "rebound", 0)
@@ -691,9 +756,17 @@ class Pet(QWidget):
         p.rotate(angle)
         p.scale(sx, sy)
         p.translate(-w / 2, -w)
+        if HALO:
+            key = (w, img.cacheKey())
+            if key not in self.shadows:
+                if len(self.shadows) >= 6:
+                    self.shadows.clear()
+                self.shadows[key] = soft_shadow(img.scaled(w,w,Qt.IgnoreAspectRatio,Qt.SmoothTransformation))
+            shadow = self.shadows[key]
+            p.drawPixmap(QRectF(-HALO,dy-HALO,w+2*HALO,w-dy+2*HALO),shadow,QRectF(shadow.rect()))
         p.drawPixmap(QRectF(0.0, dy, w, w - dy), img, QRectF(img.rect()))
         p.restore()
-        if not WIN:
+        if not HALO:
             offset = round(dy)
             key = (
                 img.cacheKey(),
@@ -791,7 +864,7 @@ class Pet(QWidget):
             self.drag = True
             self.hideBubble()
         p = self.origin + d
-        a = self.area
+        a = self.area.adjusted(-HALO,-HALO,HALO,HALO)
         self.move(
             max(a.x(), min(p.x(), a.right() - self.width() + 1)),
             max(a.y(), min(p.y(), a.bottom() - self.height() + 1)),
@@ -799,7 +872,7 @@ class Pet(QWidget):
         self.place()
 
     def dock(self):
-        a = self.area
+        a = self.area.adjusted(-HALO,-HALO,HALO,HALO)
         x = self.x() - a.x()
         y = self.y() - a.y()
         w = max(1, a.width() - self.width())
@@ -897,6 +970,10 @@ class Pet(QWidget):
             self.pop.box.setContentsMargins(
                 int(54 * scale), int(22 * scale), int(54 * scale), int(73 * scale)
             )
+        if HALO:
+            self.pop.setFixedSize(self.pop.size() + QSize(2*HALO, 2*HALO))
+            margins = self.pop.box.contentsMargins()
+            self.pop.box.setContentsMargins(margins + QMargins(HALO,HALO,HALO,HALO))
         self.pop.box.setSpacing(1)
         for lab in self.pop.findChildren(QLabel):
             lab.setAlignment(Qt.AlignCenter)

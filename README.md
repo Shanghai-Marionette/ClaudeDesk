@@ -6,7 +6,8 @@
 
 [下载最新版](https://github.com/Shanghai-Marionette/ClaudeDesk/releases/latest)　·　[AI 安装指引](AGENTS.md)　·　[反馈问题](https://github.com/Shanghai-Marionette/ClaudeDesk/issues)
 
-<img src="assets/claude.png" width="460" alt="Claude 娘的六种表情">
+<img src="dialogue.png" width="362" alt="气泡按标点自动换行"><br>
+<img src="avatar.png" width="184" alt="带柔和投影的 Claude 娘">
 
 Windows 桌面跟随　 /　 Electron 内嵌　 /　 Linux X11　 /　 Claude Cage
 
@@ -61,7 +62,9 @@ Get-FileHash .\ClaudeDesk.exe -Algorithm SHA256
 | 点击统计栏 | 查看上下文。按 Esc、点关闭或再次点统计栏收起 |
 | 设置 → 台词字号 | 11–24 px，默认 16 px。与头像和气泡尺寸分开调节 |
 
-<p align="center"><img src="dialogue.png" width="43%" alt="在逗号处平衡断行的中文台词">　<img src="easter-egg.png" width="43%" alt="三连点击彩蛋 You're absolutely right!"></p>
+<p align="center"><img src="assets/claude.png" width="43%" alt="Claude 娘的六种表情">　<img src="easter-egg.png" width="43%" alt="三连点击彩蛋 You're absolutely right!"></p>
+
+头像和对话气泡的暖灰色投影沿轮廓绘制。没有合成器的 Linux X11 会话会保留原来的形状遮罩，避免黑底。
 
 跟随版可以自定义语录，每行一条。显示时按字体实际宽度排版，优先在标点处换行，长句自动分页。点击气泡继续。台词字号只影响挂件，不改变主聊天窗口的文字。
 
