@@ -9,7 +9,7 @@
 <img src="dialogue.png" width="362" alt="气泡按标点自动换行"><br>
 <img src="avatar.png" width="184" alt="带柔和投影的 Claude 娘">
 
-Windows 桌面跟随　 /　 Electron 内嵌　 /　 Linux X11　 /　 Claude Cage
+[Windows 桌面跟随](#windows-官方桌面版)　 /　 [macOS 菜单栏 · Beta](#macos)　 /　 [Electron 内嵌和 Linux X11](#其他运行方式)
 
 </div>
 
@@ -17,6 +17,8 @@ ClaudeDesk 是一款非官方 Claude 桌面挂件。把头像拖到窗口边缘�
 
 <p align="center"><img src="overview.png" width="650" alt="观察窗样例：5 小时剩余 76%，每周剩余 51%，下方是六种表情"></p>
 <p align="center"><sub>观察窗界面示例，使用样例额度。各版本的布局和可用数据有所不同。</sub></p>
+
+本项目的原创代码全部由 **OpenAI Codex** 生成，未使用人类手写代码。角色、音效和第三方组件的来源见[鸣谢与许可](#开源参考与鸣谢)。
 
 ## 让 AI 帮你选版本
 
@@ -52,6 +54,32 @@ Get-FileHash .\ClaudeDesk.exe -Algorithm SHA256
 
 **便携使用**　只双击下载的 exe 会启动官方商店版 Claude 和挂件，不登记启动项。加 `--panel` 直接进入面板，加 `--embedded` 打开独立 Electron 版。手动启动的便携进程不受监听器管理。程序未签名，请自行核对下载来源和校验值。
 
+## macOS
+
+**菜单栏版目前为 Beta。** 目标平台是 macOS 13 及以上的 Apple silicon 和 Intel Mac。需要 Python 3.11–3.13。下载 [ClaudeDesk-source.zip 和 SHA256SUMS.txt](https://github.com/Shanghai-Marionette/ClaudeDesk/releases/latest)，在下载目录中用 `shasum -a 256 ClaudeDesk-source.zip` 核对清单里的同名条目。解压到空目录，进入含有 `build-mac.command` 的文件夹，再执行以下命令。
+
+```bash
+python3 --version
+bash build-mac.command
+open dist/ClaudeDesk.app
+```
+
+如有多个 Python 版本，可用 `PYTHON=python3.12 bash build-mac.command`。构建脚本在临时环境中安装依赖、运行测试和校验本地签名，输出 `dist/ClaudeDesk.app` 和当前架构的 ZIP。应用使用本地临时签名，未经 Apple 公证。准备长期使用时，先把应用移到固定位置，再接入额度。
+
+1. **打开 ClaudeDesk 一次**。把官方 Claude 窗口切到前台，头像会贴在窗口边缘。切走或关闭 Claude 后头像隐藏，菜单栏仍保留。要彻底关闭，请在菜单栏选择「退出 ClaudeDesk」。可自行将应用添加到 macOS 的登录项。
+2. **接入额度**。在菜单栏选择「接入 Claude Code 额度…」，确认后会备份并更新 `~/.claude/settings.json` 中的 `statusLine`。若启动时设置了 `CLAUDE_CONFIG_DIR`，则使用该目录。已有自定义状态栏时会保留原设置。重启 Claude Code 并进行一次对话，等状态栏收到用量数据。仅登录官方桌面版无法提供这组数据。
+3. **查看统计**。单击头像查看 5 小时和每周余量。状态栏采样只保存时间、会话标识、上下文和额度数值。详细统计还会解析本地 Claude Code 会话记录。Mac 版用 Quartz 获取窗口边界，统计栏固定在窗口底部中央，无需辅助功能权限。
+4. **移除**。移动或删除应用前请先选择「断开额度采样…」，它只移除本次安装写入的命令。随后退出并移走应用。个人偏好与采样保存在 `~/.claude-desk`。
+
+<details>
+<summary>已经有自定义状态栏？</summary>
+
+可备份原配置，在自己的状态栏脚本中把标准输入的同一份 JSON 另传给 `"/Applications/ClaudeDesk.app/Contents/MacOS/ClaudeDesk" --mac-status`，将其输出重定向到 `/dev/null`，保留原脚本的输出。路径需按实际安装位置修改。手动接入的命令也需手动移除。
+
+</details>
+
+[查看 Apple silicon 与 Intel 构建和离线测试进度](https://github.com/Shanghai-Marionette/ClaudeDesk/actions/workflows/macos.yml)。自动测试使用模拟窗口和额度，真实 Claude 登录、多屏定位和音效仍需实机验证。
+
 ## 戳一戳 Claude 娘
 
 | 操作 | 效果 |
@@ -72,7 +100,7 @@ Get-FileHash .\ClaudeDesk.exe -Algorithm SHA256
 
 | 需要什么 | 选哪个版本 | 如何启动 |
 | --- | --- | --- |
-| 网页和头像在同一个窗口 | Electron | Windows 运行 `ClaudeDesk.exe --embedded`。Linux 解压 `ClaudeDesk-source.zip` 后运行 `sh start-electron.sh`。需独立登录 claude.ai，不继承官方客户端扩展。 |
+| 网页和头像在同一个窗口 | Electron | Windows 运行 `ClaudeDesk.exe --embedded`。Linux 或 macOS 解压 `ClaudeDesk-source.zip` 后运行 `sh start-electron.sh`。需独立登录 claude.ai，不继承官方客户端扩展。 |
 | 跟随 Linux 的 Claude 窗口 | Linux x86_64 X11 | 解压源码包。在 Debian / Ubuntu 准备 Python 3.11+、pip、apt、xdotool、pulseaudio-utils 和中文字体。运行 `sh install-linux.sh`，再运行 `~/.local/share/ClaudeDesk/start.sh --panel`。辅助定位可安装 python3-pyatspi。 |
 | Windows 上的 Claude Cage | Cage 内的 Linux 服务 | 在 Windows 解压源码包。先在 Cage 内打开 Claude 桌面并确认已有额度采样，阅读下面说明后运行 `python install-cage.py`。 |
 
@@ -92,10 +120,26 @@ Get-FileHash .\ClaudeDesk.exe -Algorithm SHA256
 
 ### 从源码运行
 
-在项目目录中使用 Python 3.11+。跟随版安装 PySide6-Essentials==6.10.2 后运行 `python main.py --panel`。Electron 版还需要 Node.js 22.12+ 和 npm，在 electron 目录执行 `npm ci`、`npm test`（本地测试页）、`npm start`。Windows 构建另需 PyInstaller，运行 `./build-windows.ps1`，输出到上一级目录，注意已有同名文件。源码不含 node_modules。macOS、ARM 和纯 Wayland 未验证。
+在项目目录中使用 Python 3.11+。跟随版安装 PySide6-Essentials==6.10.2 后运行 `python main.py --panel`。Electron 版还需要 Node.js 22.12+ 和 npm，在 electron 目录执行 `npm ci`、`npm test`（本地测试页）、`npm start`。Windows 构建另需 PyInstaller，运行 `./build-windows.ps1`，输出到上一级目录，注意已有同名文件。源码不含 node_modules。macOS 桌面跟随版请使用上面的专用构建脚本。纯 Wayland 仍未验证。
 
-## 素材与第三方许可
 
-Claude 大小姐由 ZipZipPipe（胖次狐）设计。造型参考 lmy414/ai-chan-sheets、「Claude大小姐的日记本」素材库和用户现有 Claude 娘挂件。橙发无猫耳六格差分以 GPT 图像工具重绘，按 CC BY-NC-SA 4.0 非商业署名相同方式共享，详见 LICENSE-art。神态与互动参考 yunjuanyunshu114-byte/antigravity-observer v1.4.0（LICENSE-observer）。press.wav、release.wav 逐字节复制自 Gryphus-Triune/Claude-Niang 本机版本（LICENSE-claude）。本项目是个人同人改编，与 Anthropic 无隶属关系。
+## 开源参考与鸣谢
 
-第三方声明见 notices。运行时来源包括 [Qt 6.10.2](https://download.qt.io/archive/qt/6.10/6.10.2/)、[PySide6 Essentials](https://pypi.org/project/PySide6-Essentials/6.10.2/)、[Python](https://www.python.org/)、[PyInstaller](https://github.com/pyinstaller/pyinstaller) 和 [Electron](https://github.com/electron/electron/releases/tag/v45.1.0)。可通过源码构建替换 Qt 依赖。各上游许可仅适用于相应内容。
+**特别感谢 [yunjuanyunshu114-byte 的反重力观察窗](https://github.com/yunjuanyunshu114-byte/antigravity-observer)**。ClaudeDesk 的贴边头像、按压反馈、互动气泡、输入框下方统计栏和上下文观察窗主要参考该项目 v1.4.0，并针对 Claude 的数据源实现。[上游 MIT 许可](LICENSE-observer)
+
+反重力项目还记录了这些设计的来历。在这里也向他们致谢。
+
+- [dsh-gemini-kitten-widget](https://github.com/Void-LifeStream/dsh-gemini-kitten-widget) 的猫娘视觉、锚点定位和额度显示，以及 [DeepSeek-Balance-Whale-Widget](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget) 的按压反馈、气泡与四边吸附。
+- [Akar1Sk 的每日统计](https://github.com/yunjuanyunshu114-byte/antigravity-observer/pull/7)、[a5307314 的连续摸头建议](https://github.com/yunjuanyunshu114-byte/antigravity-observer/issues/5)和 [lovely34016-boop 的气泡字号建议](https://github.com/yunjuanyunshu114-byte/antigravity-observer/issues/18)。
+
+### 角色与素材许可
+
+| 内容 | 出处与使用范围 |
+| --- | --- |
+| 角色原设 | Claude 大小姐由 [ZipZipPipe（胖次狐）](https://space.bilibili.com/4168597) 设计。造型参考 [ai-chan-sheets](https://github.com/lmy414/ai-chan-sheets)、「Claude大小姐的日记本」和现有 Claude 娘挂件。原作权利归原作者。 |
+| 角色立绘 | 本项目用 GPT 图像工具重绘橙发、无猫耳的六种表情。同人立绘按 [CC BY-NC-SA 4.0](LICENSE-art) 共享，需署名、禁止商用，改编后以相同方式共享。 |
+| 点击音效 | `press.wav` 和 `release.wav` 来自本机安装的 [Claude-Niang](https://github.com/The-Scales-of-Themis/Claude-Niang)，保留其 [MIT 许可与署名](LICENSE-claude)。Windows 主动查询也使用该组件。 |
+
+本仓库尚未为原创代码单独授予开源许可。以上许可各自适用于对应素材或上游项目。ClaudeDesk 是非官方同人项目，与 Anthropic、Google 和上述项目没有隶属关系。
+
+第三方声明见 [notices](notices)。运行时来源包括 [Qt 6.10.2](https://download.qt.io/archive/qt/6.10/6.10.2/)、[PySide6 Essentials](https://pypi.org/project/PySide6-Essentials/6.10.2/)、[PyObjC](https://github.com/ronaldoussoren/pyobjc)、[Python](https://www.python.org/)、[PyInstaller](https://github.com/pyinstaller/pyinstaller) 和 [Electron](https://github.com/electron/electron/releases/tag/v45.1.0)。可通过源码构建替换 Qt 依赖。各上游许可仅适用于相应内容。

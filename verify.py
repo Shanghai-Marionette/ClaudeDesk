@@ -2,7 +2,7 @@ from ui import *
 from PySide6.QtTest import QTest
 
 
-def check(p):
+def check(p, halo):
     try:
         for i in range(80):
             if p.rows and not p.fetching:
@@ -90,7 +90,7 @@ def check(p):
         p.cfg["fontPx"] = before
         p.hideBubble()
         print("actual sprite geometry", p.geometry(), flush=True)
-        assert p.width() == p.cfg["size"] and p.height() == p.cfg["size"]
+        assert p.width() == p.height() == p.cfg["size"] + 2 * halo
         p.follow()
         p.place()
         anchor = p.strip.pos()
@@ -100,7 +100,7 @@ def check(p):
             (1, 0.66, "right"),
             (0.3, 1, "bottom"),
         ]:
-            a = p.area
+            a = p.area.adjusted(-halo, -halo, halo, halo)
             p.move(
                 a.x() + round((a.width() - p.width()) * x),
                 a.y() + round((a.height() - p.height()) * y),
@@ -152,7 +152,7 @@ def check(p):
         for i in range(3):
             QTest.mouseClick(p, Qt.LeftButton, pos=p.rect().center())
         assert p.flashID == 4
-        assert p.pop.box.itemAt(0).widget().text() == DIALOGUE["combo"][0]
+        assert p.speech.text().split() == DIALOGUE["combo"][0].split(), p.speech.text()
         QTest.qWait(200)
         p.pop.grab().save(str(STATE / "classic.png"))
         print("Triple click dialogue PASS", flush=True)
@@ -211,7 +211,7 @@ def check(p):
             p.pos(),
             flush=True,
         )
-        assert abs(p.x() - p.area.x()) <= 1
+        assert abs(p.x() + halo - p.area.x()) <= 1
         print("PASS", flush=True)
         QApplication.exit(0)
     except BaseException:

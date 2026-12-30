@@ -56,6 +56,25 @@ class MacTests(unittest.TestCase):
             macos.configure(path, command)
         self.assertEqual(path.read_text(), "{")
 
+    def test_electron_can_refresh_twice(self):
+        project = self.root / "projects" / "private-name"
+        project.mkdir(parents=True)
+        record = dict(type="assistant", timestamp="2026-01-01T12:00:00Z",
+                      message=dict(model="demo", id="demo", content=[],
+                                   usage={"input_tokens": 777}))
+        (project / "session.jsonl").write_text(json.dumps(record) + "\n")
+        env = dict(os.environ, HOME=str(self.root), USERPROFILE=str(self.root),
+                   LOCALAPPDATA=str(self.root), DESK_PROFILE="")
+        proc = subprocess.run([sys.executable, "electron/bridge.py"], env=env,
+                              input=b'{}\n{}\n', stdout=subprocess.PIPE, check=True)
+        first, second = [json.loads(s) for s in proc.stdout.splitlines()]
+        for response in (first, second):
+            self.assertNotIn("error", response)
+            self.assertEqual(response["rows"][0]["context"], 777)
+            self.assertEqual(list(response["days"].values()), [[777, 0, 0, 0]])
+            for key in ("id", "project", "files", "skills", "days"):
+                self.assertNotIn(key, response["rows"][0])
+
     def test_quota_from_status_only(self):
         import data
         sample = dict(session_id="test", hidden_text="omit-me",

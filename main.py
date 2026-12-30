@@ -1122,5 +1122,5 @@ if __name__ == "__main__":
             sys.stdout=sys.stderr=open(STATE/"bundle.log","w",encoding="utf-8")
         from verify import check
 
-        QTimer.singleShot(800, lambda: check(pet))
+        QTimer.singleShot(800, lambda: check(pet, HALO))
     sys.exit(app.exec())

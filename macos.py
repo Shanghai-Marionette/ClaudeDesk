@@ -62,7 +62,7 @@ def configure(path, command, remove=False):
     elif obj.get("statusLine") == ours:
         return "已接入。请在 Claude Code 中继续对话以刷新采样。"
     elif "statusLine" in obj:
-        raise ValueError("已有自定义状态栏，已保留。请按 README 中的方式串联。")
+        raise ValueError("已有自定义状态栏，已保留。请按 README 中的说明手动接入。")
     else:
         obj["statusLine"] = ours
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -133,6 +133,7 @@ def smoke_test(pet_class):
     host()  # Ensure native frameworks were packaged, even without a Claude session.
     rect = app.primaryScreen().availableGeometry()
     test_bounds = (rect.x(), rect.y(), min(900, rect.width()), min(680, rect.height()))
+    pet.panel.hide()
     pet.relocate((test_bounds, True))
     assert pet.isVisible() and pet.area.width() == test_bounds[2]
     assert len(pet.frames) == 6 and all(not img.isNull() for img in pet.frames)
