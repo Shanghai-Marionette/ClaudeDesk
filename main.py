@@ -967,6 +967,20 @@ class Pet(QWidget):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    if WIN and ("--enable-follow" in sys.argv or "--disable-follow" in sys.argv):
+        from follow_windows import setup
+        remove = "--disable-follow" in sys.argv
+        try:
+            setup(ROOT, remove)
+        except Exception as exc:
+            if "--quiet" not in sys.argv:
+                from PySide6.QtWidgets import QMessageBox
+                QMessageBox.warning(None, "ClaudeDesk", "请先退出旧版挂件，检查安装目录后重试。\n" + str(exc))
+            sys.exit(1)
+        if "--quiet" not in sys.argv:
+            from PySide6.QtWidgets import QMessageBox
+            QMessageBox.information(None, "ClaudeDesk", "已关闭自动跟随。" if remove else "已启用自动跟随。以后直接打开官方 Claude 即可。")
+        sys.exit(0)
     app.setStyle("Fusion")
     app.setQuitOnLastWindowClosed(False)
     app.setFont(QFont("Microsoft YaHei UI" if WIN else "Noto Sans CJK SC", 10))
@@ -991,6 +1005,16 @@ if __name__ == "__main__":
             (STATE / "show-panel").touch()
         sys.exit(0)
     pet = Pet()
+    if WIN and "--follow" in sys.argv:
+        from follow_windows import event
+
+        def check_desktop():
+            if not event("Visible") and not (pet.embedded and pet.embedded.poll() is None):
+                app.quit()
+
+        lifecycle = QTimer(app)
+        lifecycle.timeout.connect(check_desktop)
+        lifecycle.start(500)
     if "--embedded" in sys.argv:
         pet.openEmbedded()
     if "--panel" in sys.argv:
