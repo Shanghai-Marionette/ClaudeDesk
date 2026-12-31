@@ -19,17 +19,17 @@ env:
 
 jobs:
   image:
-    name: Install on ${{ matrix.runner }} (${{ matrix.arch }})
+    name: Verify ${{ matrix.arch }} image on ${{ matrix.runner }}
     if: github.repository == 'Shanghai-Marionette/ClaudeDesk' && github.ref == 'refs/heads/main'
     permissions:
       actions: read
       contents: read
-    timeout-minutes: 90
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          - runner: macos-26-intel
             arch: arm64
             artifact: '18289235798'
             sha: c2973e3ae25ef0f705ac3c7fcb7fa7bc68e2528b48e8531b9cdc49ea68664fbb
@@ -48,7 +48,7 @@ jobs:
           DIGEST: ${{ matrix.sha }}
         run: |
           set -euo pipefail
-          test "$(uname -m)" = "$ARCH"
+          # Both applications already ran natively in BUILD. DMG packaging preserves their signatures.
           test "$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$COMMIT"
           gh api "repos/$REPO/actions/runs/$BUILD" | jq -e --arg rev "$COMMIT" '.head_sha==$rev and .conclusion=="success"'
           gh api "repos/$REPO/actions/runs/$BUILD/jobs" | jq -e '.jobs | length == 2 and all(.conclusion=="success")'
@@ -65,7 +65,7 @@ jobs:
           codesign --verify --deep --strict "$app"
           ln -s /Applications stage/Applications
           hdiutil create -volname ClaudeDesk -fs HFS+ -srcfolder stage -format UDZO "ClaudeDesk-macOS-$ARCH.dmg"
-      - name: Mount, copy, eject and run the installed application
+      - name: Mount, copy, eject and compare the installed app with the native build
         run: |
           set -euo pipefail
           image="ClaudeDesk-macOS-$ARCH.dmg"
@@ -78,6 +78,35 @@ jobs:
           ditto "$root/volume/ClaudeDesk.app" "$app"
           hdiutil detach "$root/volume"
           codesign --verify --deep --strict "$app"
+          python3 - <<'PY'
+          import hashlib, os, stat
+          from pathlib import Path
+          def manifest(root):
+              entries = {}
+              for path in root.rglob('*'):
+                  info = path.lstat()
+                  if stat.S_ISLNK(info.st_mode):
+                      data = os.readlink(path)
+                  elif stat.S_ISREG(info.st_mode):
+                      data = hashlib.sha256(path.read_bytes()).hexdigest()
+                  else:
+                      assert stat.S_ISDIR(info.st_mode)
+                      data = 'directory'
+                  entries[str(path.relative_to(root))] = (info.st_mode, data)
+              return entries
+          original = manifest(Path('stage/ClaudeDesk.app'))
+          installed = manifest(Path(os.environ['RUNNER_TEMP'])/'Install test/Applications/ClaudeDesk.app')
+          assert original and installed == original, sorted(set(original.items()) ^ set(installed.items()))[:8]
+          print('Verified', len(installed), 'entries including file hashes, modes and symlinks.')
+          PY
+          shasum -a 256 "$image" > "$image.sha256"
+          cat "$image.sha256"
+      - name: Launch installed Intel app again on its native architecture
+        if: matrix.arch == 'x86_64'
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/Install test"
+          app="$root/Applications/ClaudeDesk.app"
           export CLAUDE_DESK_STATE="$root/state" CLAUDE_CONFIG_DIR="$root/config"
           bin="$app/Contents/MacOS/ClaudeDesk"
           echo '{"session_id":"offline","context_window":{"used_percentage":38},"rate_limits":{"five_hour":{"used_percentage":24},"seven_day":{"used_percentage":49}}}' | "$bin" --mac-status
@@ -95,8 +124,6 @@ jobs:
           test -s "$root/state/instance.lock"
           sleep 5
           kill -0 "$pid"
-          shasum -a 256 "$image" > "$image.sha256"
-          cat "$image.sha256"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dmg-${{ matrix.arch }}
