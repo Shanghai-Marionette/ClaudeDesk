@@ -1,0 +1,144 @@
+name: Verify and publish v1.2.0 Mac disk images
+
+# One release only. Repackage the exact artifacts from the tagged, successful build.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mac-v1.2.0.yml']
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: mac-images-v1.2.0
+  cancel-in-progress: false
+env:
+  REPO: Shanghai-Marionette/ClaudeDesk
+  BUILD: '52863746619'
+  COMMIT: 3c04801f4a406c25796932c1dd7db6b2e264c083
+  TAG: v1.2.0
+
+jobs:
+  image:
+    if: github.repository == 'Shanghai-Marionette/ClaudeDesk' && github.ref == 'refs/heads/main'
+    permissions:
+      actions: read
+      contents: read
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            arch: arm64
+            artifact: '18289235798'
+            sha: c2973e3ae25ef0f705ac3c7fcb7fa7bc68e2528b48e8531b9cdc49ea68664fbb
+          - runner: macos-26-intel
+            arch: x86_64
+            artifact: '18288990865'
+            sha: 51959317542081b9534e8adb1707e132a46b2df8e87ae128234c680cf2d3f725
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Check both build jobs, tag and artifact digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ matrix.artifact }}
+          DIGEST: ${{ matrix.sha }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "$ARCH"
+          test "$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$COMMIT"
+          gh api "repos/$REPO/actions/runs/$BUILD" | jq -e --arg rev "$COMMIT" '.head_sha==$rev and .conclusion=="success"'
+          gh api "repos/$REPO/actions/runs/$BUILD/jobs" | jq -e '.jobs | length == 2 and all(.conclusion=="success")'
+          gh api "repos/$REPO/actions/artifacts/$ARTIFACT/zip" > artifact.zip
+          echo "$DIGEST  artifact.zip" | shasum -a 256 -c -
+      - name: Build drag-to-install disk image
+        run: |
+          set -euo pipefail
+          ditto -x -k artifact.zip input
+          ditto -x -k "input/ClaudeDesk-macOS-$ARCH.zip" stage
+          app=stage/ClaudeDesk.app
+          test -x "$app/Contents/MacOS/ClaudeDesk"
+          test "$(lipo -archs "$app/Contents/MacOS/ClaudeDesk")" = "$ARCH"
+          codesign --verify --deep --strict "$app"
+          ln -s /Applications stage/Applications
+          hdiutil create -volname ClaudeDesk -fs HFS+ -srcfolder stage -format UDZO "ClaudeDesk-macOS-$ARCH.dmg"
+      - name: Mount, copy, eject and run the installed application
+        run: |
+          set -euo pipefail
+          image="ClaudeDesk-macOS-$ARCH.dmg"
+          root="$RUNNER_TEMP/Install test"
+          mkdir -p "$root/Applications" "$root/state" "$root/volume"
+          hdiutil verify "$image"
+          hdiutil attach -readonly -nobrowse -mountpoint "$root/volume" "$image"
+          test "$(readlink "$root/volume/Applications")" = /Applications
+          app="$root/Applications/ClaudeDesk.app"
+          ditto "$root/volume/ClaudeDesk.app" "$app"
+          hdiutil detach "$root/volume"
+          codesign --verify --deep --strict "$app"
+          export CLAUDE_DESK_STATE="$root/state" CLAUDE_CONFIG_DIR="$root/config"
+          bin="$app/Contents/MacOS/ClaudeDesk"
+          echo '{"session_id":"offline","context_window":{"used_percentage":38},"rate_limits":{"five_hour":{"used_percentage":24},"seven_day":{"used_percentage":49}}}' | "$bin" --mac-status
+          jq -e '.pct==38 and .quota.five_hour.used_percentage==24 and .quota.seven_day.used_percentage==49' "$root/state/status.json"
+          "$bin" --mac-check
+          test -f "$root/state/smoke-ok"
+          "$bin" --panel &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..30}; do
+            kill -0 "$pid"
+            if test -s "$root/state/instance.lock"; then break; fi
+            sleep 1
+          done
+          test -s "$root/state/instance.lock"
+          sleep 5
+          kill -0 "$pid"
+          shasum -a 256 "$image" > "$image.sha256"
+          cat "$image.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dmg-${{ matrix.arch }}
+          path: ClaudeDesk-macOS-*.dmg*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    needs: image
+    if: github.repository == 'Shanghai-Marionette/ClaudeDesk' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Verify and attach only the two tested images and their checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$COMMIT"
+          test "$(gh api "repos/$REPO/releases/tags/$TAG" --jq .id)" = 504660226
+          mkdir files
+          for arch in arm64 x86_64; do
+            gh run download "$GITHUB_RUN_ID" --repo "$REPO" --name "dmg-$arch" --dir files
+          done
+          cd files
+          for arch in arm64 x86_64; do
+            file="ClaudeDesk-macOS-$arch.dmg"
+            test -s "$file" && test ! -L "$file"
+            test "$(sha256sum "$file")" = "$(cat "$file.sha256")"
+            sha256sum "$file" >> SHA256SUMS-macOS.txt
+          done
+          for file in ClaudeDesk-macOS-arm64.dmg ClaudeDesk-macOS-x86_64.dmg SHA256SUMS-macOS.txt; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            current() {
+              gh api "repos/$REPO/releases/504660226/assets" | jq -r --arg file "$file" '.[] | select(.name==$file) | .digest'
+            }
+            if test -z "$(current)"; then
+              gh release upload "$TAG" "$file" --repo "$REPO"
+            fi
+            test "$(current)" = "$digest"
+          done
+          cat SHA256SUMS-macOS.txt >> "$GITHUB_STEP_SUMMARY"
