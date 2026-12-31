@@ -9,7 +9,7 @@
 <img src="dialogue.png" width="362" alt="气泡按标点自动换行"><br>
 <img src="avatar.png" width="184" alt="带柔和投影的 Claude 娘">
 
-[Windows 桌面跟随](#windows-官方桌面版)　 /　 [macOS 菜单栏 · Beta](#macos)　 /　 [Electron 内嵌和 Linux X11](#其他运行方式)
+[Windows 桌面跟随](#windows-官方桌面版)　 /　 [macOS 菜单栏](#macos)　 /　 [Electron 内嵌和 Linux X11](#其他运行方式)
 
 </div>
 
@@ -56,17 +56,22 @@ Get-FileHash .\ClaudeDesk.exe -Algorithm SHA256
 
 ## macOS
 
-**菜单栏版目前为 Beta。** 目标平台是 macOS 13 及以上的 Apple silicon 和 Intel Mac。需要 Python 3.11–3.13。下载 [ClaudeDesk-source.zip 和 SHA256SUMS.txt](https://github.com/Shanghai-Marionette/ClaudeDesk/releases/latest)，在下载目录中用 `shasum -a 256 ClaudeDesk-source.zip` 核对清单里的同名条目。解压到空目录，进入含有 `build-mac.command` 的文件夹，再执行以下命令。
+### 下载 Mac 版
 
-```bash
-python3 --version
-bash build-mac.command
-open dist/ClaudeDesk.app
-```
+支持 macOS 13 及以上。点屏幕左上角的苹果菜单 →「关于本机」，按显示的芯片或处理器选一个安装包。**无需安装 Python 或 Node.js。**
 
-如有多个 Python 版本，可用 `PYTHON=python3.12 bash build-mac.command`。构建脚本在临时环境中安装依赖、运行测试和校验本地签名，输出 `dist/ClaudeDesk.app` 和当前架构的 ZIP。应用使用本地临时签名，未经 Apple 公证。准备长期使用时，先把应用移到固定位置，再接入额度。
+| 关于本机 | 下载 |
+| --- | --- |
+| 芯片为 Apple M 系列 | [Apple silicon · arm64](https://github.com/Shanghai-Marionette/ClaudeDesk/releases/latest/download/ClaudeDesk-macOS-arm64.dmg) |
+| 处理器为 Intel | [Intel · x86_64](https://github.com/Shanghai-Marionette/ClaudeDesk/releases/latest/download/ClaudeDesk-macOS-x86_64.dmg) |
 
-1. **打开 ClaudeDesk 一次**。把官方 Claude 窗口切到前台，头像会贴在窗口边缘。切走或关闭 Claude 后头像隐藏，菜单栏仍保留。要彻底关闭，请在菜单栏选择「退出 ClaudeDesk」。可自行将应用添加到 macOS 的登录项。
+1. 下载同版 [SHA256SUMS-macOS.txt](https://github.com/Shanghai-Marionette/ClaudeDesk/releases/latest/download/SHA256SUMS-macOS.txt)。在下载目录运行 `shasum -a 256 ClaudeDesk-macOS-arm64.dmg`，Intel 版把文件名里的 `arm64` 改为 `x86_64`。核对相应行的校验值。
+2. 打开 DMG，把 **ClaudeDesk.app** 拖到 **Applications（应用程序）**，再弹出磁盘映像。从「应用程序」打开 ClaudeDesk，菜单栏会出现头像。已有旧版时，请先退出，升级前保留原文件和设置。
+3. 应用使用本地临时签名，尚未使用 Apple Developer ID 签名或通过 Apple 公证。首次打开时，macOS 可能阻止运行。请参考 [Apple 的安全说明](https://support.apple.com/zh-cn/102445)，不要关闭系统安全检查。
+
+### 使用菜单栏
+
+1. **跟随窗口**。把官方 Claude 窗口切到前台，头像会贴在窗口边缘。切走或关闭 Claude 后头像隐藏，菜单栏仍保留。要彻底关闭，请在菜单栏选择「退出 ClaudeDesk」。可自行将应用添加到 macOS 的登录项。
 2. **接入额度**。在菜单栏选择「接入 Claude Code 额度…」，确认后会备份并更新 `~/.claude/settings.json` 中的 `statusLine`。若启动时设置了 `CLAUDE_CONFIG_DIR`，则使用该目录。已有自定义状态栏时会保留原设置。重启 Claude Code 并进行一次对话，等状态栏收到用量数据。仅登录官方桌面版无法提供这组数据。
 3. **查看统计**。单击头像查看 5 小时和每周余量。状态栏采样只保存时间、会话标识、上下文和额度数值。详细统计还会解析本地 Claude Code 会话记录。Mac 版用 Quartz 获取窗口边界，统计栏固定在窗口底部中央，无需辅助功能权限。
 4. **移除**。移动或删除应用前请先选择「断开额度采样…」，它只移除本次安装写入的命令。随后退出并移走应用。个人偏好与采样保存在 `~/.claude-desk`。
@@ -78,7 +83,22 @@ open dist/ClaudeDesk.app
 
 </details>
 
-[查看 Apple silicon 与 Intel 构建和离线测试进度](https://github.com/Shanghai-Marionette/ClaudeDesk/actions/workflows/macos.yml)。自动测试使用模拟窗口和额度，真实 Claude 登录、多屏定位和音效仍需实机验证。
+v1.2.0 的两个架构均已在 GitHub 托管的 Mac 上完成 [macOS 15 构建和离线测试](https://github.com/Shanghai-Marionette/ClaudeDesk/actions/runs/52863746619) 与 [安装包验证](https://github.com/Shanghai-Marionette/ClaudeDesk/actions/runs/52872862055)。两份应用先在各自架构的 Mac 上运行。随后在 macOS 26 Intel 环境中分别挂载 DMG、复制应用、弹出镜像，逐项核对文件内容、权限、符号链接和签名。Intel 版还从安装目录再次启动。受 GitHub 运行器容量限制，Apple 芯片版未从 DMG 再次启动。自动测试使用模拟窗口和用量数据，未覆盖真实账户登录、多屏跟随和音效试听。
+
+<details>
+<summary>自己从源码构建 Mac 应用</summary>
+
+下载发布页中的 `ClaudeDesk-source.zip` 和 `SHA256SUMS.txt`，核对 SHA-256 后解压到空目录。使用 Python 3.11–3.13，在含 `build-mac.command` 的目录中执行以下命令。
+
+```bash
+python3 --version
+bash build-mac.command
+open dist/ClaudeDesk.app
+```
+
+如有多个 Python 版本，可用 `PYTHON=python3.12 bash build-mac.command`。构建脚本创建临时环境并运行测试，输出 `dist/ClaudeDesk.app` 和当前架构的 ZIP。需长期使用时，先把应用移到固定位置，再接入额度。
+
+</details>
 
 ## 戳一戳 Claude 娘
 
