@@ -19,16 +19,17 @@ env:
 
 jobs:
   image:
+    name: Install on ${{ matrix.runner }} (${{ matrix.arch }})
     if: github.repository == 'Shanghai-Marionette/ClaudeDesk' && github.ref == 'refs/heads/main'
     permissions:
       actions: read
       contents: read
-    timeout-minutes: 15
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-26
+          - runner: macos-15
             arch: arm64
             artifact: '18289235798'
             sha: c2973e3ae25ef0f705ac3c7fcb7fa7bc68e2528b48e8531b9cdc49ea68664fbb
